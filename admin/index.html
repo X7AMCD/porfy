@@ -4,6 +4,35 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="x7-api-base" content="https://api.x7studios.co.za">
+<script id="x7-api-config">
+(()=> {
+ const production="https://api.x7studios.co.za";
+ const setting=document.querySelector('meta[name="x7-api-base"]');
+ let base=production;
+ if(setting){
+  try{
+   const parsed=new URL(setting.content.trim());
+   if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash)throw new Error("Use an HTTPS API origin only.");
+   base=parsed.origin;
+  }catch(error){
+   base="https://invalid-x7-api-configuration.invalid";
+   console.error("X7 API configuration is invalid; requests are blocked.",error);
+  }
+ }
+ window.X7_API_BASE=base;
+ const nativeFetch=window.fetch.bind(window);
+ window.fetch=(input,init)=>{
+  if(typeof input==="string"&&input.startsWith(production))input=base+input.slice(production.length);
+  else if(input instanceof URL&&input.origin===production)input=new URL(base+input.pathname+input.search+input.hash);
+  else if(input instanceof Request){
+   const requestUrl=new URL(input.url);
+   if(requestUrl.origin===production)input=new Request(base+requestUrl.pathname+requestUrl.search+requestUrl.hash,input);
+  }
+  return nativeFetch(input,init);
+ };
+})();
+</script>
 <title>X7 Studios | Admin Dashboard</title>
 <style>
 :root{color-scheme:light;--bg:#f6f6f4;--panel:#fff;--ink:#171717;--muted:#777;--line:#e7e5e1;--accent:#89cff0}
