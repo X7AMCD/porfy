@@ -144,3 +144,16 @@ test("version history and restore initialize their state table independently", (
   assert.match(versions, /CREATE TABLE IF NOT EXISTS website_builder_state/);
   assert.match(restore, /CREATE TABLE IF NOT EXISTS website_builder_state/);
 });
+
+test("Client Studio redesign is integrated without changing its existing API workflows", () => {
+  for (const marker of [
+    'id="clientTotalCount"', 'id="clientActiveCount"', 'id="clientArchivedCount"',
+    'id="clientFilters"', 'data-client-filter="all"', 'data-client-filter="active"',
+    'data-client-filter="archived"', 'id="toggleAddClient"', 'id="clientCreatePanel"',
+    'id="clientBookings"', 'id="clientGalleries"', 'id="clientCommsList"',
+    'id="clientFollowupsList"'
+  ]) assert.ok(admin.includes(marker), "missing Client Studio element: " + marker);
+  assert.match(admin, /clientDirectoryFilter\s*=\s*"all"/);
+  assert.match(admin, /if\(target==="clients"&&lastAppliedHash!==currentHash\)/);
+  for (const route of ["/admin/clients", "/admin/clients/" ]) assert.ok(admin.includes(route));
+});
