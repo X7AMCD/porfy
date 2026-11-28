@@ -1373,9 +1373,13 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important}
    const host=$("websiteDraftList");
    host.innerHTML=websiteBuilderDraft.length?websiteBuilderDraft.map((x,i)=>'<div class="builder-version-row"><div><strong>'+esc(x.type.toUpperCase())+' · '+esc(x.selector)+'</strong><small>'+(x.type==="element"||x.type==="identify"?esc(x.tag||"Persistent ID")+" · #"+esc(x.id):x.type==="style"?"Responsive layout and styling":esc(String(x.value||"").slice(0,140)))+'</small></div><button type="button" class="secondary-btn" data-remove-draft="'+i+'">Remove</button></div>').join(""):'<div class="empty">Your draft is empty. Add an element change above.</div>';
   }
+  function x7SendDraftPreview(){
+   const win=x7Frame?.contentWindow;if(!win)return;
+   win.postMessage({type:"x7-builder-preview",edits:[...websiteBuilderPublished,...websiteBuilderDraft]},location.origin);
+  }
   async function loadWebsiteDraft(){
    status("websiteBuilderStatus","Loading saved website draft…");
-   try{const d=await request("/admin/website-builder");websiteBuilderPublished=Array.isArray(d.published)?d.published:[];websiteBuilderDraft=Array.isArray(d.draft)?d.draft:[];renderWebsiteDraft();status("websiteBuilderStatus",websiteBuilderPublished.length+" published change(s) and "+websiteBuilderDraft.length+" draft change(s) loaded.");}
+   try{const d=await request("/admin/website-builder");websiteBuilderPublished=Array.isArray(d.published)?d.published:[];websiteBuilderDraft=Array.isArray(d.draft)?d.draft:[];renderWebsiteDraft();x7SendDraftPreview();status("websiteBuilderStatus",websiteBuilderPublished.length+" published change(s) and "+websiteBuilderDraft.length+" draft change(s) loaded.");}
    catch(e){status("websiteBuilderStatus",e.message,true)}
   }
 
@@ -1452,12 +1456,12 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important}
     doc.addEventListener("mouseout",ev=>{const n=ev.target;if(n?.style?.outline==="1px dashed rgb(57, 166, 212)")n.style.outline="";},{capture:true});
     doc.addEventListener("pointerdown",x7StartElementMove,{capture:true});
     doc.defaultView.addEventListener("scroll",x7UpdateSelectionOverlay,{passive:true});
-    x7RenderLayers(null);
+    x7RenderLayers(null);x7SendDraftPreview();
    }catch(err){status("websiteBuilderStatus","Preview could not be accessed. Confirm /preview is on the same domain.",true)}
   }
   x7Frame?.addEventListener("load",x7AttachFrame);
   $("x7ElementRefresh")?.addEventListener("click",()=>{if(x7Frame)x7Frame.src="/preview/?x7builder=1&refresh="+Date.now()});
-  $("x7ElementViewport")?.addEventListener("change",e=>{if(x7Frame)x7Frame.style.maxWidth=e.target.value});
+  $("x7ElementViewport")?.addEventListener("change",e=>{if(x7Frame){x7Frame.style.width=e.target.value==="100%"?"100%":e.target.value;x7Frame.style.maxWidth="100%"}});
   x7LayerHost?.addEventListener("click",e=>{const b=e.target.closest("[data-x7-layer]");if(!b)return;const n=x7LayerHost._nodes?.[Number(b.dataset.x7Layer)];if(n){n.scrollIntoView({block:"center",behavior:"smooth"});x7SelectNode(n)}});
   function x7StableIdentity(){
    if(!x7SelectedNode)return null;
@@ -1475,13 +1479,16 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important}
    if(!selector){status("websiteBuilderStatus","Enter a target CSS selector.",true);return}
    const item={selector,type};
    if(["text","image","link","element"].includes(type)&&!value){status("websiteBuilderStatus","Enter the text, image URL or link label.",true);return}
+   if(type==="image"&&x7SelectedNode&&x7SelectedNode.tagName!=="IMG"){status("websiteBuilderStatus","Select an image element before changing its image URL.",true);return}
+   if(type==="link"&&!href){status("websiteBuilderStatus","Enter a valid link destination in the Link destination field.",true);return}
+   if(type==="link"&&x7SelectedNode&&x7SelectedNode.tagName!=="A"){status("websiteBuilderStatus","Select a link element before changing its destination.",true);return}
    if(["text","image","link"].includes(type))item.value=value;
    if(type==="element"){
     item.id=$("websiteElementId").value.trim()||("x7-element-"+Math.random().toString(36).slice(2,10));
     item.tag=$("websiteElementTag").value;item.value=value;item.href=href;
     $("websiteElementId").value=item.id;
    }
-   if(type==="link")item.value=href||value;
+   if(type==="link")item.value=href;
    if(type==="style"){
     const styles={};
     [["position","websiteEditPosition"],["display","websiteEditDisplay"],["top","websiteEditTop"],["left","websiteEditLeft"],["width","websiteEditWidth"],["height","websiteEditHeight"]].forEach(([key,id])=>{const v=$(id).value.trim();if(v)styles[key]=v});
@@ -1500,9 +1507,9 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important}
    if(type==="element"&&x7Frame?.contentDocument?.getElementById(item.id)){status("websiteBuilderStatus","That element ID is already used on this page. Choose a different ID.",true);return}
    if(identity?.registration&&!websiteBuilderDraft.some(x=>x.type==="identify"&&x.id===identity.id)){websiteBuilderDraft.push(identity.registration);x7SelectedNode.setAttribute("data-x7-managed-id",identity.id);x7SelectedId=identity.id;$("x7SelectedElementId").value=identity.id;}
    if(identity)item.selector=identity.selector;
-   websiteBuilderDraft.push(item);renderWebsiteDraft();status("websiteBuilderStatus","Change added to draft. Save draft or publish when ready.");
+   websiteBuilderDraft.push(item);renderWebsiteDraft();x7SendDraftPreview();status("websiteBuilderStatus","Change added to draft. Save draft or publish when ready.");
   });
-  $("websiteDraftList")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-draft]");if(!b)return;const index=Number(b.dataset.removeDraft),removed=websiteBuilderDraft[index];websiteBuilderDraft.splice(index,1);if(removed?.type==="identify")websiteBuilderDraft=websiteBuilderDraft.filter(x=>x.selector!=='[data-x7-managed-id="'+removed.id+'"]');renderWebsiteDraft()});
+  $("websiteDraftList")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-draft]");if(!b)return;const index=Number(b.dataset.removeDraft),removed=websiteBuilderDraft[index];websiteBuilderDraft.splice(index,1);if(removed?.type==="identify")websiteBuilderDraft=websiteBuilderDraft.filter(x=>x.selector!=='[data-x7-managed-id="'+removed.id+'"]');renderWebsiteDraft();x7SendDraftPreview()});
   async function submitWebsiteDraft(action){
    const button=$(action==="publish"?"publishWebsiteDraft":action==="save"?"saveWebsiteDraft":"discardWebsiteDraft");
    if(action==="publish"&&!confirm("Publish these website changes now? Visitors to the original website page will see them after refresh."))return;
@@ -1512,7 +1519,7 @@ body{font-family:Inter,"Segoe UI",Arial,sans-serif!important}
     const publishSet=action==="publish"?[...websiteBuilderPublished,...websiteBuilderDraft]:websiteBuilderDraft;
     await request("/admin/website-builder",{method:"POST",body:JSON.stringify(action==="discard"?{action}:{action,draft:publishSet})});
     if(action==="publish"){websiteBuilderPublished=publishSet;websiteBuilderDraft=[];}else if(action==="discard")websiteBuilderDraft=[];
-    renderWebsiteDraft();status("websiteBuilderStatus",action==="publish"?"Website changes published. Open /preview in a new tab or refresh it to verify.":action==="save"?"Draft saved. It is not public until published.":"Saved draft discarded; published website unchanged.");
+    renderWebsiteDraft();x7SendDraftPreview();status("websiteBuilderStatus",action==="publish"?"Website changes published. Open /preview in a new tab or refresh it to verify.":action==="save"?"Draft saved. It is not public until published.":"Saved draft discarded; published website unchanged.");
     if(action==="publish")await loadBuilderVersions();
    }catch(e){status("websiteBuilderStatus",e.message,true)}
    finally{button.disabled=false}
