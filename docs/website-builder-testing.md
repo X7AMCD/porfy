@@ -6,12 +6,12 @@ Do not test publishing against the production Worker or production D1 database. 
 
 Before browser testing:
 1. Deploy this branch to a non-public preview/staging site, not to `main`.
-2. Point the staging preview/admin build at a separate staging Worker and a separate D1 database.
+2. Set `<meta name="x7-api-base" content="https://YOUR-STAGING-WORKER-HOST">` in both staging pages. Production keeps the default `https://api.x7studios.co.za`.
 3. Configure the staging Worker with the same route handlers and schema as production, but separate secrets and data.
 4. Protect staging admin routes with Cloudflare Access.
 5. Confirm the staging `/website-content` endpoint returns staging data and does not use `https://api.x7studios.co.za`.
 
-No staging Worker, D1 database, or deployment has been created by this PR. If the hosting setup cannot provide a staging Worker, use a disposable test Worker/database before trying save or publish.
+The staging Worker and separate D1 database are managed outside this PR and have been created. Before browser testing, confirm the staging Worker hostname and set the `x7-api-base` meta value in both staging pages to that HTTPS origin. Give staging its own Cloudflare Access settings, secrets, CORS origins and D1 binding.
 
 ## Browser test matrix
 
