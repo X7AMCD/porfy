@@ -6,6 +6,35 @@
 <title>X7 Studios | Photographer & Videographer in Gauteng</title>
 <meta name="description" content="Professional photography and videography in Pretoria, Midrand, Tembisa and Kempton Park. Explore X7 Studios portraits, events, lifestyle and brand work.">
 <meta name="robots" content="index, follow">
+<meta name="x7-api-base" content="https://api.x7studios.co.za">
+<script id="x7-api-config">
+(()=> {
+ const production="https://api.x7studios.co.za";
+ const setting=document.querySelector('meta[name="x7-api-base"]');
+ let base=production;
+ if(setting){
+  try{
+   const parsed=new URL(setting.content.trim());
+   if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash)throw new Error("Use an HTTPS API origin only.");
+   base=parsed.origin;
+  }catch(error){
+   base="https://invalid-x7-api-configuration.invalid";
+   console.error("X7 API configuration is invalid; requests are blocked.",error);
+  }
+ }
+ window.X7_API_BASE=base;
+ const nativeFetch=window.fetch.bind(window);
+ window.fetch=(input,init)=>{
+  if(typeof input==="string"&&input.startsWith(production))input=base+input.slice(production.length);
+  else if(input instanceof URL&&input.origin===production)input=new URL(base+input.pathname+input.search+input.hash);
+  else if(input instanceof Request){
+   const requestUrl=new URL(input.url);
+   if(requestUrl.origin===production)input=new Request(base+requestUrl.pathname+requestUrl.search+requestUrl.hash,input);
+  }
+  return nativeFetch(input,init);
+ };
+})();
+</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="X7 Studios">
 <meta property="og:title" content="X7 Studios | Photographer & Videographer in Gauteng">
@@ -2925,8 +2954,14 @@ addEventListener("scroll", () => {
    if(!e||typeof e!=="object"||e.type==="identify")return;
    const nodes=resolve(e);
    nodes.forEach(node=>{
-    if(e.type==="remove"){if(node!==document.body&&node!==document.documentElement)node.remove();return}
-    if(e.type==="text"&&typeof e.value==="string"){node.textContent=e.value;return}
+    if(node===document.body||node===document.documentElement||node.tagName==="MAIN"||node.closest("form,button,input,select,textarea,script,style,nav,header,footer,[contenteditable=true]"))return;
+    if(e.type==="remove"){node.remove();return}
+    if(e.type==="text"&&typeof e.value==="string"){
+     const direct=[...node.childNodes].filter(child=>child.nodeType===Node.TEXT_NODE);
+     if(direct.length){direct[0].nodeValue=e.value;direct.slice(1).forEach(child=>child.remove())}
+     else node.insertBefore(document.createTextNode(e.value),node.firstChild);
+     return;
+    }
     if(e.type==="image"&&node instanceof HTMLImageElement&&/^https:\/\//i.test(e.value||"")){node.src=e.value;return}
     if(e.type==="link"&&node instanceof HTMLAnchorElement&&/^(https?:\/\/|mailto:|tel:)/i.test(e.value||"")){node.href=e.value;node.rel="noopener noreferrer";return}
     if(e.type==="element"){
@@ -2952,6 +2987,10 @@ addEventListener("scroll", () => {
  }
  let publishedEdits=[];
  fetch(API,{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(d=>{publishedEdits=Array.isArray(d.edits)?d.edits:[];apply(publishedEdits)}).catch(e=>console.warn("X7 published website edits unavailable",e));
+ addEventListener("message",event=>{
+  if(event.source!==parent||event.origin!==location.origin||event.data?.type!=="x7-builder-preview"||!Array.isArray(event.data.edits))return;
+  apply(event.data.edits);
+ });
  let resizeFrame=0;addEventListener("resize",()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;apply(publishedEdits)})},{passive:true});
 })();
 </script>
