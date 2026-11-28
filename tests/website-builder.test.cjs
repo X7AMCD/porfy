@@ -112,3 +112,35 @@ test("existing draft, publish and version history routes remain in Worker", () =
     '/website-content'
   ]) assert.ok(worker.includes(marker), "missing existing route: " + marker);
 });
+
+test("API origin is centralized and configurable per deployment", () => {
+  for (const source of [admin, preview]) {
+    assert.match(source, /name="x7-api-base"/);
+    assert.match(source, /window\.X7_API_BASE=base/);
+    assert.match(source, /window\.fetch=\(input,init\)=>/);
+    assert.match(source, /invalid-x7-api-configuration\.invalid/);
+  }
+});
+
+test("builder drafts are applied to the iframe preview without publishing", () => {
+  assert.match(admin, /type:"x7-builder-preview",edits:\[\.\.\.websiteBuilderPublished,\.\.\.websiteBuilderDraft\]/);
+  assert.match(preview, /event\.data\?\.type!=="x7-builder-preview"/);
+});
+
+test("published text edits preserve nested images and child elements", () => {
+  assert.match(preview, /childNodes\].filter\(child=>child\.nodeType===Node\.TEXT_NODE\)/);
+  assert.doesNotMatch(preview, /node\.textContent=e\.value/);
+});
+
+test("Worker prevents removing core page containers", () => {
+  assert.match(worker, /Core page containers cannot be removed/);
+  assert.match(worker, /style\|nav\|header\|footer/);
+  assert.match(preview, /node\.tagName==="MAIN"/);
+});
+
+test("version history and restore initialize their state table independently", () => {
+  const versions = worker.slice(worker.indexOf('url.pathname === "/admin/website-builder/versions"'), worker.indexOf('url.pathname === "/admin/website-builder/restore"'));
+  const restore = worker.slice(worker.indexOf('url.pathname === "/admin/website-builder/restore"'), worker.indexOf("// AVAILABILITY CALENDAR"));
+  assert.match(versions, /CREATE TABLE IF NOT EXISTS website_builder_state/);
+  assert.match(restore, /CREATE TABLE IF NOT EXISTS website_builder_state/);
+});
