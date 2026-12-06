@@ -37,11 +37,20 @@
 </script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="X7 Studios">
+<meta property="og:image" content="https://ik.imagekit.io/amcid/001.JPG?tr=w-1200,h-630,fo-auto,q-80">
+<meta property="og:image:alt" content="Photograph by X7 Studios">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="X7 Studios | Photographer &amp; Videographer in Gauteng">
+<meta name="twitter:image" content="https://ik.imagekit.io/amcid/001.JPG?tr=w-1200,h-630,fo-auto,q-80">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"LocalBusiness","name":"X7 Studios","description":"Professional photography and videography in Pretoria, Midrand, Tembisa and Kempton Park.","image":"https://ik.imagekit.io/amcid/001.JPG","areaServed":["Pretoria","Midrand","Tembisa","Kempton Park"],"address":{"@type":"PostalAddress","addressLocality":"Pretoria","addressRegion":"Gauteng","addressCountry":"ZA"}}</script>
 <meta property="og:title" content="X7 Studios | Photographer & Videographer in Gauteng">
 <meta property="og:description" content="Professional photography and videography in Pretoria, Midrand, Tembisa and Kempton Park. Explore X7 Studios portraits, events, lifestyle and brand work.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;1,400&display=swap">
 <link rel="icon" type="image/png" href="logo/Blogo.png">
 <link rel="icon" type="image/png" href="logo/Wlogo.png" media="(prefers-color-scheme: dark)">
-<link rel="preload" as="image" href="https://ik.imagekit.io/amcid/001.JPG" fetchpriority="high">
+<link rel="preload" as="image" href="https://ik.imagekit.io/amcid/001.JPG?tr=w-1920,q-80" fetchpriority="high">
 <script>/* apply saved (or system) theme before the page paints, so there's no flash */
 try { document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light"); } catch (e) {}</script>
 <style>
@@ -1447,6 +1456,7 @@ html[data-theme="dark"] .x7-date-dot.blocked{
   <div class="lb-count" id="lbCount"></div>
 </div>
 
+<!-- TODO: replace the placeholder email, phone number and Instagram/Facebook links below with the real ones -->
 <footer>
   <div class="foot">
     <div><h3>Let's make<br>something</h3><a class="link" href="mailto:hello@yourname.com" style="text-transform:none">Email Me</a></div>
@@ -1460,7 +1470,6 @@ html[data-theme="dark"] .x7-date-dot.blocked{
 
 <script>
 /* ====== SETTINGS: edit these ====== */
-const OWNER_EMAIL = "hello@yourname.com";         // booking requests are sent here
 
 /* Client gallery sign-in is verified by the X7 Studios API.
    Username: the email address saved on the client's profile.
@@ -1493,7 +1502,13 @@ const x7ManuallyBlockedTimes = new Set();
 let x7TimeAvailabilityDate = "";
 let x7TimeAvailabilityRequest = 0;
 let x7TimeAvailabilityLoaded = false;
+function slotsNote(text) {
+  let n = document.getElementById("slotsNote");
+  if (!n) { n = document.createElement("p"); n.id = "slotsNote"; n.setAttribute("role", "status"); n.style.cssText = "font-size:12px;font-weight:600;color:var(--muted);margin:-4px 0 14px"; $("slots").after(n); }
+  n.textContent = text; n.hidden = !text;
+}
 async function x7LoadTimeAvailability(date) {
+  slotsNote("");
   x7TimeAvailabilityDate = date || "";
   x7BookedTimes.clear(); x7ManuallyBlockedTimes.clear();
   x7TimeAvailabilityLoaded = !date;
@@ -1507,7 +1522,8 @@ async function x7LoadTimeAvailability(date) {
     (Array.isArray(data.booked)?data.booked:[]).forEach(t=>x7BookedTimes.add(t));
     (Array.isArray(data.limited)?data.limited:[]).forEach(t=>x7ManuallyBlockedTimes.add(t));
     x7TimeAvailabilityLoaded = true;
-  } catch(error) { console.warn("X7 time availability could not load",error); }
+    slotsNote("");
+  } catch(error) { console.warn("X7 time availability could not load",error); if (requestId === x7TimeAvailabilityRequest) slotsNote("We couldn’t load the available times. Please pick the date again or try again shortly."); }
   if (requestId === x7TimeAvailabilityRequest) drawSlots();
 }
 
@@ -1935,6 +1951,11 @@ $("bookForm").onsubmit = async e => {
     show("Thank you, " + $("name").value.trim().split(" ")[0] + "! Your booking request has been received. We’ll confirm it within 24 hours.");
     $("bookForm").reset();
     state.type = null; state.time = null; state.style = null;
+    document.querySelectorAll("#types .on, #packages .on, #styles .on").forEach(el => { el.classList.remove("on"); if (el.hasAttribute("aria-pressed")) el.setAttribute("aria-pressed", "false"); });
+    pinLL = null; pinAddr = ""; pinConfirmed = false; geoToken++;
+    if (pinMark && map) { map.removeLayer(pinMark); pinMark = null; }
+    $("addr").value = "";
+    drawPick(); locChange();
     summary(); drawSlots();
   } catch (error) {
     show(error.message || "Something went wrong. Please try again.", true);
@@ -1950,7 +1971,7 @@ $("date").addEventListener("input", summary);
    To use real photos, put image URLs in `photos`, e.g. photos:["a.jpg","b.jpg"] and a `cover:"cover.jpg"`.
    Leave `photos` empty to show placeholder gradients based on `hue`. */
 const COLLECTIONS = [
-  { title:"Portraits", slug:"portraits",      desc:"Natural, expressive portraits in studio and on location.", hue:20,  count:9,  photos:["]https://ik.imagekit.io/amcid/Images11/01.JPG?updatedAt=1794703380334",
+  { title:"Portraits", slug:"portraits",      desc:"Natural, expressive portraits in studio and on location.", hue:20,  count:9,  photos:["https://ik.imagekit.io/amcid/Images11/01.JPG?updatedAt=1794703380334",
 																														"https://ik.imagekit.io/amcid/Images11/02.JPG?updatedAt=1794703385740",
 																														"https://ik.imagekit.io/amcid/Images11/03.JPG?updatedAt=1794703382783",
 																														"https://ik.imagekit.io/amcid/Images11/04.JPG?updatedAt=1794703383415",
@@ -2006,7 +2027,7 @@ const COLLECTIONS = [
 																														"https://ik.imagekit.io/amcid/Images15/13.JPG?updatedAt=1794703384476",
 																														"https://ik.imagekit.io/amcid/Images15/14.JPG?updatedAt=1794703384463"], cover:"015.jpg" },
   { title:"Nature", slug:"nature",         desc:"Flowers, trees and golden light outdoors.",                hue:60,  count:7,  photos:["https://ik.imagekit.io/amcid/images16/02.JPG?updatedAt=1794703381276",
-																														"https://ik.imagekit.io/amcid/images16/03.JPG?updatedAt=1794703381851G",
+																														"https://ik.imagekit.io/amcid/images16/03.JPG?updatedAt=1794703381851",
 																														"https://ik.imagekit.io/amcid/images16/04.JPG?updatedAt=1794703380034",
 																														"images12/05.jpg",
 																														"https://ik.imagekit.io/amcid/images16/05.JPG?updatedAt=1794703381869",
@@ -2019,7 +2040,7 @@ const COLLECTIONS = [
 																														"https://ik.imagekit.io/amcid/images16/12.JPG?updatedAt=1794703377184",
 																														"https://ik.imagekit.io/amcid/images16/13.JPG?updatedAt=1794703374333"], cover:"016.jpg"}
 ];
-const bg = (src, h, i) => src ? `url(${src}) center/cover` : `linear-gradient(${(i*37)%360}deg,hsl(${(h+i*14)%360} 65% ${35+(i%4)*9}%),hsl(${(h+60+i*9)%360} 70% ${25+(i%3)*12}%))`;
+const bg = (src, h, i) => src ? `url("${String(src).replace(/"/g, "%22")}") center/cover` : `linear-gradient(${(i*37)%360}deg,hsl(${(h+i*14)%360} 65% ${35+(i%4)*9}%),hsl(${(h+60+i*9)%360} 70% ${25+(i%3)*12}%))`;
 const ratioCache = {};                                       // natural width / height of each photo, read once
 const getRatio = src => new Promise(res => {
   if (!src) return res(null);
@@ -2569,14 +2590,23 @@ $("aBook").onclick = () => {
   });
 
   const swatch = i => `linear-gradient(135deg,hsl(${(i * 67 + 20) % 360} 45% 38%),hsl(${(i * 67 + 70) % 360} 50% 22%))`;
-  function save(p, i) {
+  async function save(p, i) {
     const a = document.createElement("a");
-    if (p.url) { a.href = p.url; a.download = p.url.split("/").pop(); }
-    else {   // demo file so the button works before you add real pictures
+    let revoke = null;
+    if (p.url) {
+      const fileName = decodeURIComponent(p.url.split("?")[0].split("/").pop() || ("photo-" + (i + 1) + ".jpg"));
+      try {   // fetching as a blob makes the browser save the file even when it lives on another origin
+        const res = await fetch(p.url, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        revoke = URL.createObjectURL(await res.blob());
+        a.href = revoke; a.download = fileName;
+      } catch { a.href = p.url; a.target = "_blank"; a.rel = "noopener"; }   // fallback: open it so it can be saved manually
+    } else {   // demo file so the button works before you add real pictures
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="100%" height="100%" fill="#8a5a36"/><text x="50%" y="50%" fill="#fff" font-size="44" text-anchor="middle" font-family="Arial">${p.name.replace(/[<&]/g, "")} (demo)</text></svg>`;
-      a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); a.download = p.name + ".svg";
+      revoke = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); a.href = revoke; a.download = p.name + ".svg";
     }
     document.body.append(a); a.click(); a.remove();
+    if (revoke) setTimeout(() => URL.revokeObjectURL(revoke), 10000);
   }
   function showClient() {
     $("loginForm").hidden = true; $("clientArea").hidden = false; $("cpBack").textContent = "\u2190 Back to site";
@@ -2585,14 +2615,14 @@ $("aBook").onclick = () => {
     const ul = $("plist"); ul.innerHTML = "";
     session.pictures.forEach((p, i) => {
       const li = document.createElement("li"), sw = document.createElement("span"), nm = document.createElement("span"), b = document.createElement("button");
-      sw.className = "sw"; sw.style.background = p.thumb ? `url(${p.thumb}) center/cover` : swatch(i);
+      sw.className = "sw"; sw.style.background = p.thumb ? `url("${String(p.thumb).replace(/"/g, "%22")}") center/cover` : swatch(i);
       nm.className = "nm"; nm.textContent = p.name;
       b.type = "button"; b.className = "dlbtn"; b.textContent = p.downloadable === false ? "Viewing only" : "Download"; b.disabled = p.downloadable === false; if (p.downloadable !== false) b.onclick = () => save(p, i);
       li.append(sw, nm, b); ul.append(li);
     });
     $("dlAll").hidden = session.pictures.filter(p => p.downloadable !== false).length < 2;
   }
-  $("dlAll").onclick = () => session && session.pictures.filter(p => p.downloadable !== false).forEach((p, i) => setTimeout(() => save(p, i), i * 400));
+  $("dlAll").onclick = async () => { if (!session) return; const list = session.pictures.filter(p => p.downloadable !== false); for (let i = 0; i < list.length; i++) { await save(list[i], i); await new Promise(r => setTimeout(r, 400)); } };
   $("signOut").onclick = () => { session = null; $("clientArea").hidden = true; $("loginForm").hidden = false; $("plist").innerHTML = ""; $("cUser").value = ""; err(""); $("cUser").focus(); };
   addEventListener("pagehide", () => { session = null; });
 })();
@@ -2690,7 +2720,7 @@ const BAR_PHOTOS = [];   // leave empty to use every photo from all collections 
     "images16/12.jpg": "Images016/12_024117.JPG",
     "images16/13.jpg": "Images016/13_1.JPG"
   };   // folders whose files keep the names they were sent with
-  const thumbOf = src => { const m = THUMB_NAMES[src.toLowerCase()]; if (m) return m; const k = Object.keys(THUMB).find(k => src.toLowerCase().startsWith(k)); return k ? THUMB[k] + src.slice(k.length) : src; };
+  const thumbOf = src => { if (/^https:\/\/ik\.imagekit\.io\//i.test(src)) return src + (src.includes("?") ? "&" : "?") + "tr=w-700,q-80"; const m = THUMB_NAMES[src.toLowerCase()]; if (m) return m; const k = Object.keys(THUMB).find(k => src.toLowerCase().startsWith(k)); return k ? THUMB[k] + src.slice(k.length) : src; };
   const load = u => { const im = new Image(); im.decoding = "async"; im.src = u; return (im.decode ? im.decode() : new Promise((ok, no) => { im.onload = ok; im.onerror = no; })).then(() => u); };
   const next = () => {
     const e = queue.shift(); if (!e) return;
@@ -2776,7 +2806,7 @@ const BAR_PHOTOS = [];   // leave empty to use every photo from all collections 
   for (let k = 0; k < n; k++) { const d = document.createElement("button"); d.setAttribute("aria-label", "Slide " + (k + 1)); d.onclick = () => go(k, true); dots.append(d); }
   /* Each slide gets a real <img>: it is fetched AND decoded up front (img.decode()), so a slide is never painted before its pixels are ready.
      (CSS background-images are decoded lazily at paint time, which showed as an empty slide that then "popped" in.) */
-  const HERO_PARAMS = "";   // <- optional ImageKit resize, e.g. "?tr=w-1920,q-80" (hero is shown at most ~1400px wide; smaller files decode much faster)
+  const HERO_PARAMS = "?tr=w-1920,q-80";   // <- optional ImageKit resize, e.g. "?tr=w-1920,q-80" (hero is shown at most ~1400px wide; smaller files decode much faster)
   const ready = [], decoded = [];
   [...track.children].forEach((sl, k) => {
     const m = /url\(["']?(.*?)["']?\)/.exec(sl.style.backgroundImage || "");
