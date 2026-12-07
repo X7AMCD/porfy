@@ -1,0 +1,25 @@
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /cdn-cgi/
+Disallow: /preview/?x7builder=
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /cdn-cgi/
+Disallow: /preview/?x7builder=
+
+User-agent: Applebot
+Allow: /
+Disallow: /admin
+Disallow: /cdn-cgi/
+Disallow: /preview/?x7builder=
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /cdn-cgi/
+Disallow: /preview/?x7builder=
+
+Sitemap: https://x7studios.co.za/sitemap.xml
