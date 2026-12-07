@@ -514,6 +514,146 @@ async function processDueClientFollowups(env) {
 }
 
 // -----------------------------------------------------
+
+// -----------------------------------------------------
+// YOCO DEPOSIT PAYMENTS (40%)
+// -----------------------------------------------------
+async function ensurePaymentTables(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS booking_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER NOT NULL,
+    provider TEXT NOT NULL DEFAULT 'yoco',
+    currency TEXT NOT NULL DEFAULT 'ZAR',
+    total_amount_cents INTEGER NOT NULL,
+    deposit_amount_cents INTEGER NOT NULL,
+    amount_paid_cents INTEGER NOT NULL DEFAULT 0,
+    checkout_id TEXT UNIQUE,
+    payment_url TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    reminder_stage INTEGER NOT NULL DEFAULT 0,
+    next_reminder_at TEXT,
+    last_reminder_at TEXT,
+    paid_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS payment_webhook_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    checkout_id TEXT,
+    processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+function moneyZar(cents) {
+  return new Intl.NumberFormat("en-ZA", { style:"currency", currency:"ZAR" }).format((Number(cents)||0)/100);
+}
+async function createYocoDeposit(env, booking, totalRands) {
+  if (!env.YOCO_SECRET_KEY) throw new Error("YOCO_SECRET_KEY is not configured in Cloudflare Worker secrets");
+  const totalCents = Math.round(Number(totalRands) * 100);
+  const depositCents = Math.round(totalCents * 0.40);
+  if (!Number.isSafeInteger(totalCents) || totalCents < 200 || depositCents < 200) throw new Error("Shoot price must produce a deposit of at least R2.00");
+  await ensurePaymentTables(env);
+  const existing = await env.DB.prepare("SELECT * FROM booking_payments WHERE booking_id=? AND status='pending' ORDER BY id DESC LIMIT 1").bind(booking.id).first();
+  if (existing && Number(existing.total_amount_cents) === totalCents && existing.payment_url) return existing;
+  if (existing) await env.DB.prepare("UPDATE booking_payments SET status='superseded',next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(existing.id).run();
+  const now = new Date();
+  const successUrl = "https://x7studios.co.za/payment/return?booking=" + encodeURIComponent(booking.id);
+  const cancelUrl = "https://x7studios.co.za/payment/cancel?booking=" + encodeURIComponent(booking.id);
+  const response = await fetch("https://payments.yoco.com/api/checkouts", {
+    method:"POST",
+    headers:{
+      "Authorization":"Bearer " + env.YOCO_SECRET_KEY,
+      "Content-Type":"application/json",
+      "Idempotency-Key":"x7-booking-" + booking.id + "-" + totalCents + "-" + now.getTime()
+    },
+    body:JSON.stringify({
+      amount:depositCents,
+      currency:"ZAR",
+      successUrl,
+      cancelUrl,
+      metadata:{ bookingId:String(booking.id), customerEmail:booking.email, purpose:"x7studio-40-percent-deposit" }
+    })
+  });
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok || !data.id || !data.redirectUrl) {
+    console.error("Yoco checkout creation failed:", response.status, data);
+    throw new Error(data.message || data.error || "Yoco could not create the deposit checkout");
+  }
+  const reminderAt = new Date(now.getTime() + 24*60*60*1000).toISOString();
+  await env.DB.prepare(`INSERT INTO booking_payments
+    (booking_id,provider,currency,total_amount_cents,deposit_amount_cents,checkout_id,payment_url,status,reminder_stage,next_reminder_at)
+    VALUES (?,'yoco','ZAR',?,?,?,?, 'pending',0,?)`).bind(
+      booking.id,totalCents,depositCents,data.id,data.redirectUrl,reminderAt
+    ).run();
+  const content = `
+    <h2>Your shoot has been approved</h2>
+    <p>Hi ${escapeHtml(booking.customer_name)},</p>
+    <p>We've approved your photography booking. To secure your session, please pay the 40% deposit below.</p>
+    <table width="100%" cellspacing="0" cellpadding="0">
+      ${detailRow("Service",booking.service)}
+      ${detailRow("Date",booking.booking_date)}
+      ${detailRow("Time",booking.booking_time)}
+      ${detailRow("Total shoot price",moneyZar(totalCents))}
+      ${detailRow("40% deposit",moneyZar(depositCents))}
+      ${detailRow("Remaining balance",moneyZar(totalCents-depositCents))}
+    </table>
+    <p style="margin:24px 0;text-align:center"><a href="${escapeHtml(data.redirectUrl)}" style="display:inline-block;padding:15px 26px;background:#89CFF0;color:#090D13;text-decoration:none;font-weight:bold;border-radius:5px">PAY DEPOSIT ${moneyZar(depositCents)}</a></p>
+    <p>Your shoot is only confirmed once Yoco verifies your deposit payment.</p>
+  `;
+  await sendBrevoEmail(env,{
+    sender:SENDER,to:[{email:booking.email,name:booking.customer_name}],replyTo:REPLY_TO,
+    subject:"Secure your x7studio shoot — deposit payment",
+    textContent:`Hi ${booking.customer_name}, your shoot has been approved. Total: ${moneyZar(totalCents)}. 40% deposit: ${moneyZar(depositCents)}. Pay securely here: ${data.redirectUrl}. Your shoot is confirmed after verified payment. x7studio`,
+    htmlContent:emailLayout(content)
+  });
+  await env.DB.prepare("UPDATE bookings SET status='Awaiting Deposit' WHERE id=?").bind(booking.id).run();
+  return {checkout_id:data.id,payment_url:data.redirectUrl,total_amount_cents:totalCents,deposit_amount_cents:depositCents,status:"pending"};
+}
+async function verifyYocoWebhook(request, secret, rawBody) {
+  const id=request.headers.get("webhook-id");
+  const timestamp=request.headers.get("webhook-timestamp");
+  const signature=request.headers.get("webhook-signature")||"";
+  if(!id||!timestamp||!signature||!secret||!secret.startsWith("whsec_"))return false;
+  const stamp=Number(timestamp);
+  if(!Number.isFinite(stamp)||Math.abs(Date.now()/1000-stamp)>180)return false;
+  let keyBytes;
+  try { keyBytes=Uint8Array.from(atob(secret.slice(6)),c=>c.charCodeAt(0)); } catch { return false; }
+  const key=await crypto.subtle.importKey("raw",keyBytes,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const signed=id+"."+timestamp+"."+rawBody;
+  const digest=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(signed));
+  const expected=btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const valid=signature.split(" ").some(part=>{
+    const value=part.split(",").slice(1).join(",");
+    if(!value||value.length!==expected.length)return false;
+    let diff=0;for(let i=0;i<value.length;i++)diff|=value.charCodeAt(i)^expected.charCodeAt(i);
+    return diff===0;
+  });
+  return valid;
+}
+async function processDueDepositReminders(env) {
+  await ensurePaymentTables(env);
+  const due=await env.DB.prepare(`SELECT p.*,b.customer_name,b.email,b.service,b.booking_date,b.booking_time
+    FROM booking_payments p JOIN bookings b ON b.id=p.booking_id
+    WHERE p.status='pending' AND p.next_reminder_at IS NOT NULL AND p.next_reminder_at<=?
+      AND b.status='Awaiting Deposit' AND b.booking_date>=date('now')
+    ORDER BY p.next_reminder_at LIMIT 25`).bind(new Date().toISOString()).all();
+  for(const p of due.results||[]) {
+    const nextStage=Number(p.reminder_stage||0)+1;
+    let subject="Reminder: your x7studio deposit is outstanding";
+    let intro="Just a friendly reminder that your shoot deposit is still outstanding.";
+    if(nextStage>=2){subject="Final reminder: secure your x7studio shoot";intro="Your shoot deposit is still outstanding. Please pay it to secure your session.";}
+    const content=`<h2>Deposit payment reminder</h2><p>Hi ${escapeHtml(p.customer_name)},</p><p>${intro}</p><p><strong>Deposit due: ${moneyZar(p.deposit_amount_cents)}</strong></p><p><a href="${escapeHtml(p.payment_url)}" style="display:inline-block;padding:14px 22px;background:#89CFF0;color:#090D13;text-decoration:none;font-weight:bold">PAY DEPOSIT</a></p><p>Service: ${escapeHtml(p.service)}<br>Date: ${escapeHtml(p.booking_date)}<br>Time: ${escapeHtml(p.booking_time)}</p>`;
+    let status="sent";
+    try {
+      await sendBrevoEmail(env,{sender:SENDER,to:[{email:p.email,name:p.customer_name}],replyTo:REPLY_TO,subject,textContent:`Hi ${p.customer_name}, ${intro} Deposit due: ${moneyZar(p.deposit_amount_cents)}. Pay: ${p.payment_url}`,htmlContent:emailLayout(content)});
+    } catch(e) { status="failed";console.error("Deposit reminder failed:",p.id,e); }
+    const nextAt=nextStage===1?new Date(Date.now()+48*60*60*1000).toISOString():null;
+    await env.DB.prepare("UPDATE booking_payments SET reminder_stage=?,last_reminder_at=CURRENT_TIMESTAMP,next_reminder_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(nextStage,nextAt,p.id).run();
+    await env.DB.prepare(`INSERT INTO client_communications (client_id,booking_id,channel,direction,subject,body,status,error,created_by)
+      SELECT id,?,'email','outbound',?,?,?,NULL,'x7studio deposit reminder' FROM clients WHERE email=? COLLATE NOCASE`).bind(p.booking_id,subject,intro,status,p.email).run().catch(()=>{});
+  }
+}
+
 // MAIN API
 // -----------------------------------------------------
 export default {
@@ -533,6 +673,46 @@ export default {
       }
       return new Response(null, { headers });
     }
+
+    // PUBLIC YOCO WEBHOOK — signature-authenticated, no Cloudflare Access session required.
+    if (url.pathname === "/webhooks/yoco" && request.method === "POST") {
+      try {
+        if (!env.YOCO_WEBHOOK_SECRET) return json({error:"Webhook secret is not configured"},503,origin);
+        const rawBody=await request.text();
+        if (!(await verifyYocoWebhook(request,env.YOCO_WEBHOOK_SECRET,rawBody))) return json({error:"Invalid webhook signature"},401,origin);
+        const event=JSON.parse(rawBody);
+        const eventId=request.headers.get("webhook-id");
+        const eventType=event.type||event.eventType||"unknown";
+        const payload=event.payload||event.data||{};
+        const checkoutId=payload?.checkoutId||payload?.checkout_id||payload?.metadata?.checkoutId||event?.data?.checkoutId||event?.payload?.checkoutId;
+        await ensurePaymentTables(env);
+        const already=await env.DB.prepare("SELECT event_id FROM payment_webhook_events WHERE event_id=?").bind(eventId).first();
+        if(already)return json({success:true,duplicate:true},200,origin);
+        if(eventType==="payment.succeeded" && checkoutId) {
+          const payment=await env.DB.prepare("SELECT * FROM booking_payments WHERE checkout_id=? AND status='pending'").bind(checkoutId).first();
+          if(payment) {
+            const receivedAmount=Number(payload.amount ?? event?.data?.amount);
+            const receivedCurrency=String(payload.currency ?? event?.data?.currency ?? "").toUpperCase();
+            if(receivedAmount !== Number(payment.deposit_amount_cents) || receivedCurrency !== "ZAR") {
+              console.error("Yoco payment amount/currency mismatch", {checkoutId,receivedAmount,receivedCurrency,expectedAmount:payment.deposit_amount_cents});
+              return json({error:"Payment amount or currency mismatch"},400,origin);
+            }
+            await env.DB.prepare("UPDATE booking_payments SET status='paid',amount_paid_cents=deposit_amount_cents,paid_at=CURRENT_TIMESTAMP,next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(payment.id).run();
+            await env.DB.prepare("UPDATE bookings SET status='Confirmed' WHERE id=? AND status='Awaiting Deposit'").bind(payment.booking_id).run();
+            const booking=await env.DB.prepare("SELECT * FROM bookings WHERE id=?").bind(payment.booking_id).first();
+            if(booking) {
+              const content=`<h2>Your shoot is confirmed!</h2><p>Hi ${escapeHtml(booking.customer_name)},</p><p>Your 40% deposit has been received and your photography session is now confirmed.</p><table width="100%" cellspacing="0" cellpadding="0">${detailRow("Service",booking.service)}${detailRow("Date",booking.booking_date)}${detailRow("Time",booking.booking_time)}${detailRow("Deposit received",moneyZar(payment.deposit_amount_cents))}${detailRow("Remaining balance",moneyZar(payment.total_amount_cents-payment.deposit_amount_cents))}</table>`;
+              await sendBrevoEmail(env,{sender:SENDER,to:[{email:booking.email,name:booking.customer_name}],replyTo:REPLY_TO,subject:"Your x7studio shoot is confirmed!",textContent:`Hi ${booking.customer_name}, your deposit has been received and your shoot is confirmed. Remaining balance: ${moneyZar(payment.total_amount_cents-payment.deposit_amount_cents)}. x7studio`,htmlContent:emailLayout(content)}).catch(e=>console.error("Deposit receipt email failed:",e));
+            }
+          }
+        } else if(eventType==="payment.failed" && checkoutId) {
+          await env.DB.prepare("UPDATE booking_payments SET status='failed',next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE checkout_id=? AND status='pending'").bind(checkoutId).run();
+        }
+        await env.DB.prepare("INSERT OR IGNORE INTO payment_webhook_events(event_id,event_type,checkout_id) VALUES (?,?,?)").bind(eventId,eventType,checkoutId||null).run();
+        return json({success:true},200,origin);
+      } catch(error) { console.error("Yoco webhook processing failed:",error);return json({error:"Webhook processing failed"},500,origin); }
+    }
+
     // HEALTH CHECK
     if (url.pathname === "/" && request.method === "GET") {
       return json({
@@ -2549,21 +2729,31 @@ if (
         if (request.method === "PATCH") {
           try {
             const body = await request.json();
-            const status = body?.status;
-            if (!ALLOWED_STATUSES.includes(status)) {
-              return json({
-                error: "Status must be Pending, Confirmed, or Cancelled"
-              }, 400, origin);
+            const requestedStatus = body?.status;
+            if (!ALLOWED_STATUSES.includes(requestedStatus)) {
+              return json({ error: "Status must be Pending, Confirmed, or Cancelled" }, 400, origin);
             }
-            const booking = await env.DB.prepare(`
-              SELECT * FROM bookings WHERE id = ?
-            `).bind(bookingId).first();
-            if (!booking) {
-              return json({
-                error: "Booking not found"
-              }, 404, origin);
+            const booking = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(bookingId).first();
+            if (!booking) return json({ error: "Booking not found" }, 404, origin);
+            if (requestedStatus === "Confirmed") {
+              let totalRands = Number(body?.total_price);
+              if (!Number.isFinite(totalRands) || totalRands <= 0) {
+                const servicePrice = await env.DB.prepare("SELECT base_price FROM services WHERE name = ? COLLATE NOCASE LIMIT 1").bind(booking.service).first();
+                totalRands = Number(servicePrice?.base_price);
+              }
+              if (!Number.isFinite(totalRands) || totalRands <= 0) {
+                return json({error:"Enter the final shoot price in the booking card, or configure a valid service base price before requesting the deposit."},400,origin);
+              }
+              const payment = await createYocoDeposit(env,booking,totalRands);
+              await env.DB.prepare("UPDATE bookings SET status='Awaiting Deposit' WHERE id=?").bind(bookingId).run();
+              return json({success:true,booking_id:bookingId,status:"Awaiting Deposit",payment},200,origin);
             }
+            const status = requestedStatus;
             const previousStatus = booking.status;
+            if (status === "Cancelled") {
+              await ensurePaymentTables(env);
+              await env.DB.prepare("UPDATE booking_payments SET status='cancelled',next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE booking_id=? AND status='pending'").bind(bookingId).run().catch(()=>{});
+            }
             await env.DB.prepare(`
               UPDATE bookings SET status = ? WHERE id = ?
             `).bind(status, bookingId).run();
@@ -2591,11 +2781,8 @@ if (
                 historyError
               );
             }
-            if (
-              previousStatus !== status &&
-              (status === "Confirmed" || status === "Cancelled")
-            ) {
-              const confirmed = status === "Confirmed";
+            if (previousStatus !== status && status === "Cancelled") {
+              const confirmed = false;
               const message = confirmed
                 ? "Good news! Your booking has been confirmed. We look forward to seeing you."
                 : "Unfortunately, your booking has been cancelled. If you have any questions, please reply to this email.";
@@ -2688,6 +2875,7 @@ if (
     }, 404, origin);
   },
   async scheduled(controller, env, ctx) {
+    ctx.waitUntil(processDueDepositReminders(env).catch(error => { console.error("Deposit reminder processing failed:",error); }));
     ctx.waitUntil(processDueClientFollowups(env).catch(error => {
       console.error("Scheduled follow-up processing failed:", error);
     }));
