@@ -822,12 +822,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
 	border-radius: 5px;
 	}
 .leaflet-control-layers-toggle {
-	background-image: url(images/layers.png);
 	width: 36px;
 	height: 36px;
 	}
 .leaflet-retina .leaflet-control-layers-toggle {
-	background-image: url(images/layers-2x.png);
 	background-size: 26px 26px;
 	}
 .leaflet-touch .leaflet-control-layers-toggle {
@@ -867,12 +865,6 @@ svg.leaflet-image-layer.leaflet-interactive path {
 	border-top: 1px solid #ddd;
 	margin: 5px -10px 5px -6px;
 	}
-
-/* Default icon URLs */
-.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
-	background-image: url(images/marker-icon.png);
-	}
-
 
 /* attribution and scale controls */
 
@@ -1245,7 +1237,7 @@ html[data-theme="dark"] .x7-date-dot.blocked{
 <main id="home">
   <div class="hero">
     <div class="slides">
-      <!-- Swap each gradient for: background:url(photo.jpg) center/cover -->
+      
       <div class="slide" style="background:url(https://ik.imagekit.io/amcid/001.JPG) center/cover" data-title="Between the Frames" data-story="A friend lifts her phone and the whole table goes quiet. Chin resting on her hand, she holds one calm, sideways look while the restaurant glows amber behind her. On the plate in front of her, a birthday wish is written in sauce, and the best photo of the night is taken before anyone says cheese."></div>
       <div class="slide" data-bg="https://ik.imagekit.io/amcid/002.JPG" data-title="Looking Up" data-story="Some days the city only makes sense from the pavement, looking straight up. The tower leans into the sky like a sail, plane-tree leaves frame the corners, and a handful of clouds drift past as if the building had all the time in the world."></div>
       <div class="slide" data-bg="https://ik.imagekit.io/amcid/003.JPG" data-title="A Small Patch of Sun" data-story="Everything else is in shadow, but one beam of afternoon light has found a single daisy. A bee is already at work in its centre, unbothered by the dark. It was the only bright thing in the whole garden, and it didn’t need anything else."></div>
@@ -1398,7 +1390,7 @@ html[data-theme="dark"] .x7-date-dot.blocked{
 <div class="modal" id="about" role="dialog" aria-modal="true" aria-labelledby="aTitle">
   <div class="mhead"><div><div class="eyebrow">About</div><h2 id="aTitle">My Story</h2></div><button class="x" id="aClose" aria-label="Close About">&times;</button></div>
   <div class="about-grid">
-    <!-- Replace the gradient with your photo: style="background:url(me.jpg) center/cover" -->
+    
     <div class="portrait" style="background:linear-gradient(160deg,#5a4636,#c28a5e 55%,#2b2118)"></div>
     <div class="story">
       <!-- ✏️ EDIT THIS SECTION: write your own story and details -->
@@ -1992,9 +1984,7 @@ $("bookForm").onsubmit = async e => {
 $("date").addEventListener("input", summary);
 
 
-/* ====== COLLECTIONS ======
-   To use real photos, put image URLs in `photos`, e.g. photos:["a.jpg","b.jpg"] and a `cover:"cover.jpg"`.
-   Leave `photos` empty to show placeholder gradients based on `hue`. */
+
 const COLLECTIONS = [
   { title:"Portraits", slug:"portraits",      desc:"Natural, expressive portraits in studio and on location.", hue:20,  count:9,  photos:["https://ik.imagekit.io/amcid/Images11/01.JPG?updatedAt=1794703380334",
 																														"https://ik.imagekit.io/amcid/Images11/02.JPG?updatedAt=1794703385740",
