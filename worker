@@ -553,8 +553,9 @@ async function createYocoDeposit(env, booking, totalRands) {
   const depositCents = Math.round(totalCents * 0.40);
   if (!Number.isSafeInteger(totalCents) || totalCents < 200 || depositCents < 200) throw new Error("Shoot price must produce a deposit of at least R2.00");
   await ensurePaymentTables(env);
-  const existing = await env.DB.prepare("SELECT * FROM booking_payments WHERE booking_id=? AND status IN ('pending','awaiting_payment') ORDER BY id DESC LIMIT 1").bind(booking.id).first();
-  if (existing && existing.total_amount_cents === totalCents && existing.payment_url) return existing;
+  const existing = await env.DB.prepare("SELECT * FROM booking_payments WHERE booking_id=? AND status='pending' ORDER BY id DESC LIMIT 1").bind(booking.id).first();
+  if (existing && Number(existing.total_amount_cents) === totalCents && existing.payment_url) return existing;
+  if (existing) await env.DB.prepare("UPDATE booking_payments SET status='superseded',next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(existing.id).run();
   const now = new Date();
   const successUrl = "https://x7studios.co.za/payment/return?booking=" + encodeURIComponent(booking.id);
   const cancelUrl = "https://x7studios.co.za/payment/cancel?booking=" + encodeURIComponent(booking.id);
@@ -582,7 +583,7 @@ async function createYocoDeposit(env, booking, totalRands) {
   await env.DB.prepare(`INSERT INTO booking_payments
     (booking_id,provider,currency,total_amount_cents,deposit_amount_cents,checkout_id,payment_url,status,reminder_stage,next_reminder_at)
     VALUES (?,'yoco','ZAR',?,?,?,?, 'pending',0,?)`).bind(
-      booking.id,totalCents,depositCents,data.id,data.redirectUrl,"pending",reminderAt
+      booking.id,totalCents,depositCents,data.id,data.redirectUrl,reminderAt
     ).run();
   const content = `
     <h2>Your shoot has been approved</h2>
@@ -2749,6 +2750,10 @@ if (
             }
             const status = requestedStatus;
             const previousStatus = booking.status;
+            if (status === "Cancelled") {
+              await ensurePaymentTables(env);
+              await env.DB.prepare("UPDATE booking_payments SET status='cancelled',next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE booking_id=? AND status='pending'").bind(bookingId).run().catch(()=>{});
+            }
             await env.DB.prepare(`
               UPDATE bookings SET status = ? WHERE id = ?
             `).bind(status, bookingId).run();
