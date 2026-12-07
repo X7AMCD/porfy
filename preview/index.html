@@ -1210,6 +1210,18 @@ html[data-theme="dark"] .x7-date-dot.blocked{
 #x7CcList .none{padding:14px 10px;font-size:13px;font-weight:600;color:var(--muted);cursor:default}
 @media(max-width:560px){.two:has(.phone-field){grid-template-columns:1fr}}
 </style>
+<style id="x7-hero-fluid-layout">
+/* Let each hero photograph determine the frame shape instead of imposing 16:9. */
+.hero{aspect-ratio:auto!important;height:auto;min-height:clamp(280px,42vw,420px);max-height:78svh;transition:height .65s cubic-bezier(.22,.7,.25,1)}
+.hero .slides,.hero .slide{height:100%}
+.hero .slide{background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important}
+.hero .slide .sbg{object-fit:contain!important;object-position:center}
+.hero-text{left:clamp(18px,4vw,48px);bottom:clamp(22px,4vw,44px);width:min(560px,calc(100% - 48px));max-width:58%}
+.hero-text h1{max-width:100%;font-size:clamp(28px,5.2vw,64px);line-height:1.04;overflow-wrap:normal;text-wrap:balance}
+.hero-text p{max-width:46ch;line-height:1.55}
+@media(max-width:800px){.hero{min-height:300px;max-height:72svh}.hero-text{left:16px;bottom:18px;width:calc(100% - 32px);max-width:calc(100% - 32px)}.hero-text h1{font-size:clamp(24px,7vw,42px);line-height:1.05}.hero-text p{display:none}}
+@media(prefers-reduced-motion:reduce){.hero{transition:none}}
+</style>
 </head>
 <body>
 <div id="loader" role="status" aria-live="polite" aria-label="Loading">
@@ -2797,6 +2809,20 @@ const BAR_PHOTOS = [];   // leave empty to use every photo from all collections 
      (CSS background-images are decoded lazily at paint time, which showed as an empty slide that then "popped" in.) */
   const HERO_PARAMS = "?tr=w-1920,q-80";   // <- optional ImageKit resize, e.g. "?tr=w-1920,q-80" (hero is shown at most ~1400px wide; smaller files decode much faster)
   const ready = [], decoded = [];
+  function fitHeroToSlide(index) {
+    const slide = track.children[index], img = slide && slide.querySelector(".sbg");
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const width = hero.clientWidth;
+    const naturalHeight = width * img.naturalHeight / img.naturalWidth;
+    const maxHeight = Math.max(280, Math.round(window.innerHeight * (window.innerWidth <= 800 ? .72 : .78)));
+    const nextHeight = Math.max(280, Math.min(naturalHeight, maxHeight));
+    hero.style.height = Math.round(nextHeight) + "px";
+  }
+  let heroResizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(heroResizeTimer);
+    heroResizeTimer = setTimeout(() => fitHeroToSlide(i), 100);
+  }, {passive:true});
   [...track.children].forEach((sl, k) => {
     const m = /url\(["']?(.*?)["']?\)/.exec(sl.style.backgroundImage || "");
     const src = sl.dataset.bg || (m && m[1]); if (!src) { ready[k] = true; decoded[k] = Promise.resolve(); return; }
@@ -2810,7 +2836,7 @@ const BAR_PHOTOS = [];   // leave empty to use every photo from all collections 
     const im = new Image(); im.className = "sbg"; im.alt = sl.dataset.story || sl.dataset.title || "X7 Studios photography"; im.draggable = false; im.decoding = "async"; im.loading = "eager";
     if (k === 0) im.fetchPriority = "high";
     im.src = src + HERO_PARAMS; sl.prepend(im);
-    decoded[k] = im.decode().then(() => { ready[k] = true; im.classList.add("ready"); }).catch(() => { ready[k] = true; /* Keep the CSS background fallback visible if decoding fails. */ });
+    decoded[k] = im.decode().then(() => { ready[k] = true; im.classList.add("ready"); if (k === i) fitHeroToSlide(i); }).catch(() => { ready[k] = true; /* Keep the CSS background fallback visible if decoding fails. */ });
   });
   window.__heroDecoded = decoded;                      // the loading screen waits for these
   window.__heroImages = [...track.querySelectorAll(".sbg")]; // retain image elements for the lifetime of the page
@@ -2825,7 +2851,7 @@ const BAR_PHOTOS = [];   // leave empty to use every photo from all collections 
     }
     show(k, manual);
   }
-  function show(k, manual) { busy = true; clearTimeout(bt); bt = setTimeout(() => { busy = false; }, 720); i = k; track.style.transform = `translateX(-${i * 100}%)`; [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i)); if (manual) play(); }
+  function show(k, manual) { busy = true; clearTimeout(bt); bt = setTimeout(() => { busy = false; }, 720); i = k; fitHeroToSlide(i); track.style.transform = `translateX(-${i * 100}%)`; [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i)); if (manual) play(); }
   function play() { clearInterval(timer); timer = setInterval(() => { if (!$("modal").classList.contains("open")) go(i + 1); }, 3000); }   // holds still while a collection is open
   hero.querySelector(".prev").onclick = () => go(i - 1, true);
   hero.querySelector(".next").onclick = () => go(i + 1, true);
