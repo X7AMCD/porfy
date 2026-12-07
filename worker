@@ -683,13 +683,19 @@ export default {
         const eventId=request.headers.get("webhook-id");
         const eventType=event.type||event.eventType||"unknown";
         const payload=event.payload||event.data||{};
-        const checkoutId=payload?.metadata?.checkoutId||payload?.id||event?.payload?.checkoutId;
+        const checkoutId=payload?.checkoutId||payload?.checkout_id||payload?.metadata?.checkoutId||event?.data?.checkoutId||event?.payload?.checkoutId;
         await ensurePaymentTables(env);
         const already=await env.DB.prepare("SELECT event_id FROM payment_webhook_events WHERE event_id=?").bind(eventId).first();
         if(already)return json({success:true,duplicate:true},200,origin);
         if(eventType==="payment.succeeded" && checkoutId) {
           const payment=await env.DB.prepare("SELECT * FROM booking_payments WHERE checkout_id=? AND status='pending'").bind(checkoutId).first();
           if(payment) {
+            const receivedAmount=Number(payload.amount ?? event?.data?.amount);
+            const receivedCurrency=String(payload.currency ?? event?.data?.currency ?? "").toUpperCase();
+            if(receivedAmount !== Number(payment.deposit_amount_cents) || receivedCurrency !== "ZAR") {
+              console.error("Yoco payment amount/currency mismatch", {checkoutId,receivedAmount,receivedCurrency,expectedAmount:payment.deposit_amount_cents});
+              return json({error:"Payment amount or currency mismatch"},400,origin);
+            }
             await env.DB.prepare("UPDATE booking_payments SET status='paid',amount_paid_cents=deposit_amount_cents,paid_at=CURRENT_TIMESTAMP,next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(payment.id).run();
             await env.DB.prepare("UPDATE bookings SET status='Confirmed' WHERE id=? AND status='Awaiting Deposit'").bind(payment.booking_id).run();
             const booking=await env.DB.prepare("SELECT * FROM bookings WHERE id=?").bind(payment.booking_id).first();
@@ -698,6 +704,8 @@ export default {
               await sendBrevoEmail(env,{sender:SENDER,to:[{email:booking.email,name:booking.customer_name}],replyTo:REPLY_TO,subject:"Your x7studio shoot is confirmed!",textContent:`Hi ${booking.customer_name}, your deposit has been received and your shoot is confirmed. Remaining balance: ${moneyZar(payment.total_amount_cents-payment.deposit_amount_cents)}. x7studio`,htmlContent:emailLayout(content)}).catch(e=>console.error("Deposit receipt email failed:",e));
             }
           }
+        } else if(eventType==="payment.failed" && checkoutId) {
+          await env.DB.prepare("UPDATE booking_payments SET status='failed',next_reminder_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE checkout_id=? AND status='pending'").bind(checkoutId).run();
         }
         await env.DB.prepare("INSERT OR IGNORE INTO payment_webhook_events(event_id,event_type,checkout_id) VALUES (?,?,?)").bind(eventId,eventType,checkoutId||null).run();
         return json({success:true},200,origin);
