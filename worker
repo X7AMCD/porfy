@@ -581,7 +581,7 @@ async function createYocoDeposit(env, booking, totalRands) {
   const reminderAt = new Date(now.getTime() + 24*60*60*1000).toISOString();
   await env.DB.prepare(`INSERT INTO booking_payments
     (booking_id,provider,currency,total_amount_cents,deposit_amount_cents,checkout_id,payment_url,status,reminder_stage,next_reminder_at)
-    VALUES (?,'yoco','ZAR',?,?,?,?,?,'pending',0,?)`).bind(
+    VALUES (?,'yoco','ZAR',?,?,?,?, 'pending',0,?)`).bind(
       booking.id,totalCents,depositCents,data.id,data.redirectUrl,"pending",reminderAt
     ).run();
   const content = `
