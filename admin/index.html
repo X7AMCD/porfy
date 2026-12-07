@@ -1478,6 +1478,51 @@ body hr{border:0;border-top:1px solid #293945}
   .stat .metric{font-size:27px!important}
 }
 </style>
+
+<style id="x7-calendar-layout-refresh">
+/* Calendar page: clearer layout for the controls and lists below the month view */
+body #calendar{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px!important;
+  align-items:stretch;
+}
+body #calendar>.cal-greeting{grid-column:1/-1;grid-row:1}
+body #calendar>.feature-panel:nth-child(2){grid-column:1/-1;grid-row:2;min-width:0}
+body #calendar>.feature-panel:nth-child(3){grid-column:1;grid-row:3}
+body #calendar>.feature-panel:nth-child(4){grid-column:2;grid-row:3}
+body #calendar>.feature-panel:nth-child(5){grid-column:1;grid-row:4}
+body #calendar>.feature-panel:nth-child(6){grid-column:2;grid-row:4}
+body #calendar>.feature-panel:nth-child(n+3){
+  min-width:0;margin:0!important;padding:22px!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:18px!important;
+  background:linear-gradient(155deg,rgba(255,255,255,.045),rgba(255,255,255,.018))!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.12);
+}
+body #calendar>.feature-panel:nth-child(n+3)>h3{
+  margin:0 0 10px!important;color:#e8f0f6!important;
+  font-size:16px!important;font-weight:600;letter-spacing:-.015em;
+}
+body #calendar>.feature-panel:nth-child(n+3)>.label{
+  display:block;margin:0 0 16px!important;line-height:1.6;
+}
+body #calendar>.feature-panel:nth-child(n+3) .form-grid{gap:12px!important}
+body #calendar>.feature-panel:nth-child(n+3) .module-actions{margin-top:14px}
+body #calendar>.feature-panel:nth-child(n+3) .module-list{margin-top:12px}
+body #calendar>.feature-panel:nth-child(n+3) .module-list:empty{display:none}
+@media(max-width:760px){
+  body #calendar{grid-template-columns:minmax(0,1fr);gap:14px!important}
+  body #calendar>.cal-greeting,
+  body #calendar>.feature-panel:nth-child(2),
+  body #calendar>.feature-panel:nth-child(3),
+  body #calendar>.feature-panel:nth-child(4),
+  body #calendar>.feature-panel:nth-child(5),
+  body #calendar>.feature-panel:nth-child(6){grid-column:1;grid-row:auto}
+  body #calendar>.feature-panel:nth-child(n+3){padding:18px!important}
+}
+</style>
+
 </head>
 <body>
 <div class="shell">
