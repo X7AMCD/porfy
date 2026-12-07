@@ -1337,7 +1337,7 @@ html[data-theme="dark"] .x7-date-dot.blocked{
           <div><label for="name">Full name</label><input id="name" autocomplete="name" required></div>
           <div class="phone-field"><label for="phone">Phone</label>
             <div class="x7-phone" id="x7Phone">
-              <button type="button" class="x7-cc-btn" id="x7CcBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="x7CcPop" aria-label="Country calling code: South Africa +27"><span id="x7CcFlag" class="x7-flag" aria-hidden="true">ZA</span><span id="x7CcDial">+27</span><span class="x7-caret" aria-hidden="true">&#9662;</span></button>
+              <button type="button" class="x7-cc-btn" id="x7CcBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="x7CcPop" aria-label="Country calling code: South Africa +27"><img id="x7CcFlag" class="x7-flag" src="https://flagcdn.com/24x18/za.png" srcset="https://flagcdn.com/48x36/za.png 2x" width="24" height="18" alt="ZA"><span id="x7CcDial">+27</span><span class="x7-caret" aria-hidden="true">&#9662;</span></button>
               <input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="82 123 4567">
               <div class="x7-cc-pop" id="x7CcPop" hidden>
                 <input type="search" id="x7CcSearch" placeholder="Search country or code" aria-label="Search countries" autocomplete="off" spellcheck="false">
@@ -2913,7 +2913,15 @@ addEventListener("scroll", () => {
   let current = ALL.find(c => c.iso === DEFAULT_ISO);
   let shown = [], active = -1;
 
-  const setFlag = (el, iso) => { if (el) el.textContent = String(iso || "").toUpperCase(); };
+  const flagSrc = iso => "https://flagcdn.com/24x18/" + String(iso || "").toLowerCase() + ".png";
+  const setFlag = (el, iso) => {
+    if (!el) return;
+    el.src = flagSrc(iso);
+    el.srcset = "https://flagcdn.com/48x36/" + String(iso || "").toLowerCase() + ".png 2x";
+    el.alt = String(iso || "").toUpperCase();
+    el.style.visibility = "";
+    el.onerror = () => { el.style.visibility = "hidden"; };
+  };
   const deaccent = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   function select(c, focusPhone) {
@@ -2944,7 +2952,7 @@ addEventListener("scroll", () => {
       li.setAttribute("role", "option"); li.dataset.iso = c.iso;
       li.setAttribute("aria-selected", String(c.iso === current.iso));
       const im = document.createElement("img"); im.className = "x7-flag"; im.width = 24; im.height = 18; im.alt = ""; im.loading = "lazy";
-      im.src = flagSrc(c.iso, "24x18"); im.srcset = flagSrc(c.iso, "48x36") + " 2x"; im.onerror = () => { im.style.visibility = "hidden"; };
+      im.src = flagSrc(c.iso); im.srcset = "https://flagcdn.com/48x36/" + c.iso.toLowerCase() + ".png 2x"; im.onerror = () => { im.style.visibility = "hidden"; };
       const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = c.name;
       const dl = document.createElement("span"); dl.className = "dl"; dl.textContent = "+" + c.dial;
       li.append(im, nm, dl);
