@@ -1345,7 +1345,7 @@ html[data-theme="dark"] .x7-date-dot.blocked{
           <div><label for="name">Full name</label><input id="name" autocomplete="name" required></div>
           <div class="phone-field"><label for="phone">Phone</label>
             <div class="x7-phone" id="x7Phone">
-              <button type="button" class="x7-cc-btn" id="x7CcBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="x7CcPop" aria-label="Country calling code: South Africa +27"><img id="x7CcFlag" class="x7-flag" src="https://flagcdn.com/24x18/za.png" srcset="https://flagcdn.com/48x36/za.png 2x" width="24" height="18" alt=""><span id="x7CcDial">+27</span><span class="x7-caret" aria-hidden="true">&#9662;</span></button>
+              <button type="button" class="x7-cc-btn" id="x7CcBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="x7CcPop" aria-label="Country calling code: South Africa +27"><span id="x7CcFlag" class="x7-flag" aria-hidden="true">ZA</span><span id="x7CcDial">+27</span><span class="x7-caret" aria-hidden="true">&#9662;</span></button>
               <input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="82 123 4567">
               <div class="x7-cc-pop" id="x7CcPop" hidden>
                 <input type="search" id="x7CcSearch" placeholder="Search country or code" aria-label="Search countries" autocomplete="off" spellcheck="false">
@@ -1696,13 +1696,9 @@ function initMap() {
   if (!window.L) { mapNote("The map couldn't load. Please choose “Enter an address” instead."); return; }
   map = L.map("map", { center:PRETORIA, zoom:11, minZoom:5, maxZoom:18, maxBounds:[[-35.8, 15.2], [-21.2, 33.8]], maxBoundsViscosity:1, scrollWheelZoom:false });   // starts in Pretoria, kept inside South Africa
   map.attributionControl.setPrefix(false);
-  const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"© OpenStreetMap contributors" }).addTo(map);
-  let loaded = false, errs = 0, outline = false;
-  tiles.on("tileload", () => { loaded = true; });
-  tiles.on("tileerror", () => {
-    if (loaded || outline || ++errs < 3) return;
-    outline = true; offlineOutline(); map.fitBounds([[-35, 16.2], [-22, 33.2]], { maxZoom:5 }); mapNote("Map pictures couldn't be downloaded here, so this is a simple outline of South Africa. You can still tap to drop a pin, or choose “Enter an address”.");
-  });
+  // Vector-only map: no external map tile images are loaded.
+  offlineOutline();
+  map.fitBounds([[-35, 16.2], [-22, 33.2]], { maxZoom:5 });
   map.on("click", e => setPin(e.latlng));
   map.on("focus", () => map.scrollWheelZoom.enable()); map.on("blur", () => map.scrollWheelZoom.disable());   // wheel zooms the map only after you click it
   $("mapPta").onclick = () => map.setView(PRETORIA, 11);
@@ -2020,7 +2016,7 @@ const COLLECTIONS = [
 																														"https://ik.imagekit.io/amcid/Images12/07.jpg?updatedAt=1794703379730",
 																														"https://ik.imagekit.io/amcid/Images12/08.jpg?updatedAt=1794703379727",
 																														"https://ik.imagekit.io/amcid/Images12/10.jpg?updatedAt=1794703377493",
-																														"images12/11.jpg",
+																														
 																														"https://ik.imagekit.io/amcid/Images12/12.jpg?updatedAt=1794703378768",
 																														"https://ik.imagekit.io/amcid/Images12/13.jpg?updatedAt=1794703383748",
 																														"https://ik.imagekit.io/amcid/Images12/14.jpg?updatedAt=1794703378826",
@@ -2038,7 +2034,7 @@ const COLLECTIONS = [
 																														"https://ik.imagekit.io/amcid/Images14/02.JPG?updatedAt=1794703379412",
 																														"https://ik.imagekit.io/amcid/Images14/03.JPG?updatedAt=1794703382539",
 																														"https://ik.imagekit.io/amcid/Images14/04.JPG?updatedAt=1794703365415",
-																														"images15/12.JPG",
+																														
 																														"https://ik.imagekit.io/amcid/Images14/05.JPG?updatedAt=1794703378161",
 																														"https://ik.imagekit.io/amcid/Images14/06.JPG?updatedAt=1794703378207",
 																														"https://ik.imagekit.io/amcid/Images14/07.JPG?updatedAt=1794703380319",
@@ -2058,11 +2054,11 @@ const COLLECTIONS = [
   { title:"Nature", slug:"nature",         desc:"Flowers, trees and golden light outdoors.",                hue:60,  count:7,  photos:["https://ik.imagekit.io/amcid/images16/02.JPG?updatedAt=1794703381276",
 																														"https://ik.imagekit.io/amcid/images16/03.JPG?updatedAt=1794703381851",
 																														"https://ik.imagekit.io/amcid/images16/04.JPG?updatedAt=1794703380034",
-																														"images12/05.jpg",
+																														
 																														"https://ik.imagekit.io/amcid/images16/05.JPG?updatedAt=1794703381869",
 																														"https://ik.imagekit.io/amcid/images16/07.JPG?updatedAt=1794703380045",
 																														"https://ik.imagekit.io/amcid/images16/08.JPG?updatedAt=1794703384464",
-																														"images16/01.JPG",
+																														
 																														"https://ik.imagekit.io/amcid/images16/09.JPG?updatedAt=1794703374269",
 																														"https://ik.imagekit.io/amcid/images16/10.JPG?updatedAt=1794703375912",
 																														"https://ik.imagekit.io/amcid/images16/11.JPG?updatedAt=1794703384794",
@@ -2085,16 +2081,29 @@ let cur = null, li = 0;
 COLLECTIONS.forEach((c, ci) => {
   c.imgs = c.photos.length ? c.photos.map(u => bg(u)) : Array.from({ length:c.count }, (_, i) => bg("", c.hue, i));
   const b = document.createElement("button"); b.type = "button"; b.className = "coll sk-loading"; b.setAttribute("aria-busy", "true");
-  b.innerHTML = `<div class="cv"><div class="cvb" style="background:${c.cover ? bg(c.cover) : c.imgs[0]}"></div><div class="cvs" style="background:${c.cover ? bg(c.cover) : c.imgs[0]}"></div><div class="sk-fill" aria-hidden="true"></div></div><h3>${c.title}</h3><p>${c.imgs.length} photos</p>`;
+  b.innerHTML = `<div class="cv"><div class="cvb"></div><div class="cvs"></div><div class="sk-fill" aria-hidden="true"></div></div><h3>${c.title}</h3><p>${c.imgs.length} photos</p>`;
   b.onclick = () => openColl(ci);
-  // skeleton -> real cover: the card stays a shimmering placeholder until its cover photo has loaded
+  // Apply the ImageKit URL directly to both cover layers.
   const coverSrc = c.cover || c.photos[0];
+  const coverLayers = b.querySelectorAll(".cvb, .cvs");
+  const applyCover = src => coverLayers.forEach(el => {
+    el.style.backgroundImage = src ? `url("${String(src).replace(/"/g, "%22")}")` : "none";
+    el.style.backgroundSize = "cover";
+    el.style.backgroundPosition = "center";
+  });
+  applyCover(coverSrc);
   let shown = false;
   const reveal = r => {
     if (shown) return; shown = true;
     const cv = b.querySelector(".cv");
-    if (r) cv.style.setProperty("--r", Math.min(2, Math.max(0.5, r)));        // cover card takes the cover photo's ratio
-    else if (coverSrc) cv.querySelectorAll(".cvb, .cvs").forEach(el => el.style.background = bg("", c.hue, 0));   // missing file: colour gradient instead
+    if (r) cv.style.setProperty("--r", Math.min(2, Math.max(0.5, r)));
+    else if (coverSrc) {
+      const fallback = c.photos.find(src => /^https:\/\/ik\.imagekit\.io\//i.test(src));
+      if (fallback && fallback !== coverSrc) {
+        applyCover(fallback);
+        getRatio(fallback).then(ratio => { if (ratio) cv.style.setProperty("--r", Math.min(2, Math.max(0.5, ratio))); });
+      } else applyCover(null);
+    }
     b.classList.remove("sk-loading"); b.removeAttribute("aria-busy");
     if (!document.querySelector(".coll.sk-loading")) $("colls").removeAttribute("aria-busy");
   };
@@ -2705,56 +2714,16 @@ const BAR_PHOTOS = [];   // leave empty to use every photo from all collections 
     e.rank = Math.min(e.rank, rank); e.tiles.push(t); bySrc.set(src, e);
   });
   const queue = [...bySrc.values()].sort((a, b) => a.rank - b.rank);
-  // optimized copies for the bars: photos in a folder listed here are read from its lighter copy (falls back to the original if that file is missing)
-  const THUMB = { "images11/": "Images011/", "images12/": "Images012/" };   // same file names inside the optimized folder
-  const THUMB_NAMES = {
-    "images13/01.jpg": "Images013/01_1.JPG",
-    "images13/02.jpg": "Images013/02_1.JPG",
-    "images13/03.jpg": "Images013/03_1.JPG",
-    "images13/04.jpg": "Images013/04_1.JPG",
-    "images13/05.jpg": "Images013/05_1.JPG",
-    "images13/06.jpg": "Images013/06_1.JPG",
-    "images13/07.jpg": "Images013/07_1.JPG",
-    "images14/01.jpg": "Images014/01_5a0862.JPG",
-    "images14/02.jpg": "Images014/02_5fd753.JPG",
-    "images14/03.jpg": "Images014/03_c385ad.JPG",
-    "images14/04.jpg": "Images014/04_e1ad1c.JPG",
-    "images14/05.jpg": "Images014/05_fde22a.JPG",
-    "images14/06.jpg": "Images014/06_a7981e.JPG",
-    "images14/07.jpg": "Images014/07_081a6f.JPG",
-    "images14/08.jpg": "Images014/08_1.JPG",
-    "images14/09.jpg": "Images014/09_1.JPG",
-    "images15/01.jpg": "Images015/01_2061c9.JPG",
-    "images15/02.jpg": "Images015/02_cc237d.JPG",
-    "images15/03.jpg": "Images015/03_7811eb.JPG",
-    "images15/05.jpg": "Images015/05_6ecf93.JPG",
-    "images15/06.jpg": "Images015/06_f9d5e0.JPG",
-    "images15/08.jpg": "Images015/08_ff8559.JPG",
-    "images15/09.jpg": "Images015/09_b3b55f.JPG",
-    "images15/10.jpg": "Images015/10_1.JPG",
-    "images15/11.jpg": "Images015/11_1.JPG",
-    "images15/12.jpg": "Images015/12_1.JPG",
-    "images15/13.jpg": "Images015/13.JPG",
-    "images15/14.jpg": "Images015/14.JPG",
-    "images16/01.jpg": "Images016/01_4bbe80.JPG",
-    "images16/02.jpg": "Images016/02_ce66f6.JPG",
-    "images16/03.jpg": "Images016/03_0ef68d.JPG",
-    "images16/04.jpg": "Images016/04_860301.JPG",
-    "images16/05.jpg": "Images016/05_4ddf8f.JPG",
-    "images16/07.jpg": "Images016/07_5fbce3.JPG",
-    "images16/08.jpg": "Images016/08_fed874.JPG",
-    "images16/09.jpg": "Images016/09_acf4c8.JPG",
-    "images16/10.jpg": "Images016/10_fb7f5f.JPG",
-    "images16/11.jpg": "Images016/11_694e15.JPG",
-    "images16/12.jpg": "Images016/12_024117.JPG",
-    "images16/13.jpg": "Images016/13_1.JPG"
-  };   // folders whose files keep the names they were sent with
-  const thumbOf = src => { if (/^https:\/\/ik\.imagekit\.io\//i.test(src)) return src + (src.includes("?") ? "&" : "?") + "tr=w-700,q-80"; const m = THUMB_NAMES[src.toLowerCase()]; if (m) return m; const k = Object.keys(THUMB).find(k => src.toLowerCase().startsWith(k)); return k ? THUMB[k] + src.slice(k.length) : src; };
+  // Selected Work only accepts ImageKit-hosted originals.
+  const thumbOf = src => /^https:\/\/ik\.imagekit\.io\//i.test(src)
+    ? src + (src.includes("?") ? "&" : "?") + "tr=w-700,q-80"
+    : null;
   const load = u => { const im = new Image(); im.decoding = "async"; im.src = u; return (im.decode ? im.decode() : new Promise((ok, no) => { im.onload = ok; im.onerror = no; })).then(() => u); };
   const next = () => {
     const e = queue.shift(); if (!e) return;
     const t = thumbOf(e.src);
-    load(t).catch(() => t !== e.src ? load(e.src) : Promise.reject())
+    if (!t) return next();
+    load(t).catch(() => load(e.src))
       .then(u => e.tiles.forEach(x => {
         const photo = document.createElement("img"); photo.className = "vphoto"; photo.alt = photoAlt(e.src); photo.draggable = false; photo.decoding = "async"; photo.src = u;
         x.append(photo);
@@ -2954,12 +2923,7 @@ addEventListener("scroll", () => {
   let current = ALL.find(c => c.iso === DEFAULT_ISO);
   let shown = [], active = -1;
 
-  const flagSrc = (iso, size) => "https://flagcdn.com/" + size + "/" + iso.toLowerCase() + ".png";
-  const setFlag = (img, iso) => {
-    img.src = flagSrc(iso, "24x18"); img.srcset = flagSrc(iso, "48x36") + " 2x";
-    img.onerror = () => { img.removeAttribute("srcset"); img.style.visibility = "hidden"; };
-    img.onload = () => { img.style.visibility = ""; };
-  };
+  const setFlag = (el, iso) => { if (el) el.textContent = String(iso || "").toUpperCase(); };
   const deaccent = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   function select(c, focusPhone) {
