@@ -295,9 +295,10 @@ textarea { min-height:100px; resize:vertical; }
 .style-card .pv{position:relative;overflow:hidden;background-color:var(--line)}
 .style-card .pv img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .style-card .pv img[hidden]{display:none}
-.style-card .tx { padding:12px 14px 14px; }
-.style-card b { display:block; font-size:15px; letter-spacing:-.02em; margin-bottom:4px; }
-.style-card span { display:block; font-size:12px; font-weight:600; line-height:1.4; color:var(--muted); }
+.style-card .tx { padding:14px 15px 16px; display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-height:116px; }
+.style-card b { display:block; font-size:16px; font-weight:700; letter-spacing:-.025em; line-height:1.25; margin-bottom:1px; }
+.style-card .tx > span:not(.style-price) { display:block; font-size:12px; font-weight:400; line-height:1.55; color:var(--muted); }
+.style-card .style-price { display:inline-flex; align-items:center; width:max-content; max-width:100%; margin-top:7px; padding:6px 10px; border:1px solid var(--line); border-radius:999px; background:var(--soft); color:var(--ink); font-size:11px; font-weight:700; line-height:1.2; letter-spacing:.01em; }
 .style-card.on::after { content:"✓ Selected"; display:block; font-size:11px; font-weight:700; padding:0 14px 12px; }
 .sarrow { position:absolute; top:62px; z-index:2; width:36px; height:36px; border:0; border-radius:50%; background:var(--card); color:var(--ink); box-shadow:0 2px 10px rgba(0,0,0,.25); cursor:pointer; font-size:16px; }
 .sarrow:hover { background:var(--ink); color:var(--bg); }
@@ -1900,10 +1901,10 @@ function refreshStylePrices() {
     const amount = styleAdjustment(name);
     const line = card.querySelector(".style-price");
     if (line) line.textContent = amount > 0
-      ? "Additional: +" + money(amount)
+      ? "+" + money(amount)
       : amount < 0
-        ? "Additional: −" + money(Math.abs(amount))
-        : "Included · no extra cost";
+        ? "−" + money(Math.abs(amount))
+        : "No surcharge";
   });
 }
 refreshStylePrices();
