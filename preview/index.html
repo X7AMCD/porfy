@@ -2211,7 +2211,7 @@ $("colls").setAttribute("aria-busy", "true");
   const row = $("colls"), wrap = $("collWrap");
   const real = [...row.children].filter(c => !c.classList.contains("coll-end"));
   if (real.length < 2) return;
-  const FIRST = 800, REST = 3400;                                   // <- change the timing here
+  const FIRST = 800, REST = 2200;                                   // quicker pause between automatic collection moves
   const RESUME_AFTER = null;                                        // <- ms of inactivity before auto-scroll resumes after you interact; null = stays stopped
   let paused = false, stopped = false, timer, idle;
   const centerOf = c => c.offsetLeft + c.offsetWidth / 2 - row.clientWidth / 2;
@@ -2229,7 +2229,7 @@ $("colls").setAttribute("aria-busy", "true");
   const hold = () => { paused = true; };
   const release = ms => setTimeout(() => { paused = false; }, ms || 0);
   wrap.addEventListener("touchstart", hold, { passive: true });      // touch pauses; hovering does not
-  wrap.addEventListener("touchend", () => release(4000));
+  wrap.addEventListener("touchend", () => release(1800));
   // any manual interaction (wheel / trackpad, touch, mouse drag, scrollbar, arrows, keys) stops the auto-scroll
   const userTook = () => {
     stopped = true; row.style.scrollSnapType = "";
